@@ -1,0 +1,11 @@
+**/node_modules/
+**/build/
+**/coverage/
+**/target/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.db-journal
+**/.env.local
+**/.idea/
+*.log
