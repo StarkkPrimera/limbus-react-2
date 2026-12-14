@@ -3,6 +3,8 @@ import App from '../../App';
 import { getProducts, getProduct, createProduct, updateProduct, deleteProduct } from '../../services/productsApi';
 import { plushies } from '../../data/plushies.mock';
 
+jest.mock("../../services/session", () => ({ readSession: async () => true }));
+
 jest.mock('../../services/productsApi', () => ({
   getProducts: jest.fn(), getProduct: jest.fn(), createProduct: jest.fn(),
   updateProduct: jest.fn(), deleteProduct: jest.fn(),
@@ -23,7 +25,8 @@ function fillForm(name = 'Peluche de prueba', price = '19990') {
 test('crea desde la ruta nueva y vuelve a gestionar después del POST', async () => {
   createProduct.mockResolvedValue({ id: 'nuevo' });
   render(<App />);
-  fireEvent.click(screen.getByRole('link', { name: 'Crear producto' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Crear producto' }));
+  await screen.findByLabelText('Nombre');
   fillForm();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
   expect(await screen.findByRole('heading', { name: 'Gestionar productos' })).toBeInTheDocument();
@@ -61,6 +64,7 @@ test('muestra el error HTTP y permite corregir el formulario sin perder los valo
   createProduct.mockRejectedValue({ userMessage: 'El precio debe ser mayor que cero.' });
   window.history.replaceState({}, '', '/gestion/productos/nuevo');
   render(<App />);
+  await screen.findByLabelText('Nombre');
   fillForm();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('El precio debe ser mayor que cero.');

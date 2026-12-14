@@ -54,6 +54,11 @@ export default function ProductForm() {
       setError('Completa nombre e imagen e ingresa un precio mayor que cero.');
       return;
     }
+    if (payload.name.length > 120 || payload.image.length > 500 ||
+        !/^\d{1,10}(\.\d{1,2})?$/.test(form.price)) {
+      setError('Revisa los largos y usa hasta 10 enteros y dos decimales en el precio.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -77,16 +82,16 @@ export default function ProductForm() {
           <fieldset disabled={saving}>
             <Form.Group className="mb-3" controlId="product-name">
               <Form.Label>Nombre</Form.Label>
-              <Form.Control name="name" value={form.name} onChange={handleChange} required maxLength={120} />
+              <Form.Control name="name" autoComplete="off" placeholder="Peluche de Faust" value={form.name} onChange={handleChange} required maxLength={120} />
             </Form.Group>
             <Form.Group className="mb-3" controlId="product-price">
               <Form.Label>Precio en CLP</Form.Label>
-              <Form.Control type="number" name="price" value={form.price} onChange={handleChange}
+              <Form.Control type="number" name="price" autoComplete="off" placeholder="19990" value={form.price} onChange={handleChange}
                 required min="0.01" max="9999999999.99" step="0.01" />
             </Form.Group>
             <Form.Group className="mb-3" controlId="product-image">
               <Form.Label>Ruta de imagen</Form.Label>
-              <Form.Control name="image" value={form.image} onChange={handleChange} required maxLength={500} />
+              <Form.Control name="image" autoComplete="off" placeholder="/assets/plushies/faust.webp" value={form.image} onChange={handleChange} required maxLength={500} />
               <Form.Text>Ejemplo /assets/plushies/faust.webp</Form.Text>
             </Form.Group>
             <Button type="submit">{saving ? 'Guardando…' : 'Guardar producto'}</Button>

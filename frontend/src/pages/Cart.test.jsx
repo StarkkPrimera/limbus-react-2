@@ -4,6 +4,8 @@ import { getProducts } from '../services/productsApi';
 import { plushies } from '../data/plushies.mock';
 import { site } from '../data/site';
 
+jest.mock("../services/session", () => ({ readSession: async () => false }));
+
 jest.mock('../services/productsApi', () => ({ getProducts: jest.fn() }));
 
 const cartKey = `${site.storageKey}-cart`;
