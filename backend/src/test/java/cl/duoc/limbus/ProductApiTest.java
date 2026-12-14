@@ -1,5 +1,7 @@
 package cl.duoc.limbus;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import org.springframework.security.test.context.support.WithMockUser;
 import cl.duoc.limbus.product.ProductRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:sqlite::memory:",
     "spring.jpa.hibernate.ddl-auto=create-drop",
+    "LIMBUS_ADMIN_PASSWORD=only-for-testing",
     "app.seed-demo=false"
 })
 @AutoConfigureMockMvc
@@ -34,8 +37,9 @@ class ProductApiTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void completeCrud() throws Exception {
-        String body = mvc.perform(post("/api/products")
+        String body = mvc.perform(post("/api/products").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(PRODUCT))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
@@ -46,17 +50,18 @@ class ProductApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/products/{id}", id))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Peluche de prueba"));
-        mvc.perform(put("/api/products/{id}", id)
+        mvc.perform(put("/api/products/{id}", id).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(PRODUCT.replace("19990", "20990")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(20990));
-        mvc.perform(delete("/api/products/{id}", id))
+        mvc.perform(delete("/api/products/{id}", id).with(csrf()))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
         mvc.perform(get("/api/products/{id}", id)).andExpect(status().isNotFound());
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void invalidPriceAndBlankNameReturn400() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/products").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(PRODUCT.replace("19990", "-1").replace("Peluche de prueba", " ")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.price").exists())
@@ -64,17 +69,19 @@ class ProductApiTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void malformedJsonReturns400() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("{"))
+        mvc.perform(post("/api/products").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void unknownUpdateAndDeleteReturn404() throws Exception {
-        mvc.perform(put("/api/products/missing").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/products/missing").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(PRODUCT)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/products/missing")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/products/missing").with(csrf())).andExpect(status().isNotFound());
     }
 
     @Test
@@ -91,5 +98,40 @@ class ProductApiTest {
     void otherOriginIsRejectedByCors() throws Exception {
         mvc.perform(get("/api/products").header("Origin", "https://other.example"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymousCannotWrite() throws Exception {
+        mvc.perform(post("/api/products").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(PRODUCT)).andExpect(status().isUnauthorized());
+        org.junit.jupiter.api.Assertions.assertEquals(0, repository.count());
+    }
+
+    @Test
+    @WithMockUser
+    void nonAdminCannotDelete() throws Exception {
+        mvc.perform(delete("/api/products/faust").with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void missingCsrfIsForbidden() throws Exception {
+        mvc.perform(delete("/api/products/faust")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void badPasswordIsRejected() throws Exception {
+        mvc.perform(post("/api/login").with(csrf()).param("username", "admin")
+                .param("password", "incorrecta")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginAndLogout() throws Exception {
+        var session = (org.springframework.mock.web.MockHttpSession) mvc.perform(post("/api/login")
+                .with(csrf()).param("username", "admin").param("password", "only-for-testing"))
+                .andExpect(status().isNoContent()).andReturn().getRequest().getSession();
+        mvc.perform(get("/api/session").session(session)).andExpect(jsonPath("$.admin").value(true));
+        mvc.perform(post("/api/logout").session(session).with(csrf())).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertTrue(session.isInvalid());
     }
 }
